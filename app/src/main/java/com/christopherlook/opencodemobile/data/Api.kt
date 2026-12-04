@@ -58,7 +58,7 @@ class Api(baseUrl: String, private val password: String) {
             if (body == null) builder.method(method, null)
             else builder.method(method, body.toRequestBody(JSON))
             client.newCall(builder.build()).execute().use { response ->
-                val text = response.body.string()
+                val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw ApiException(response.code, describe(response.code, text))
                 text
             }
