@@ -7,6 +7,7 @@ Client Android natif (Kotlin + Jetpack Compose) pour [OpenCode](https://opencode
 - **dicter** au lieu d'écrire (moteur de reconnaissance vocale du téléphone) ;
 - **choisir le modèle** parmi tous ceux exposés par le serveur, avec filtre « gratuits » ;
 - **activer des skills** et demander à l'agent d'en installer ;
+- **approuver les autorisations** demandées par l'agent (une fois / toujours / refuser) et **interrompre** une exécution ;
 - **piloter l'appareil** via les outils du serveur (shell, Termux:API) — l'app ne demande aucune permission dangereuse.
 
 ## Limites connues

@@ -29,6 +29,13 @@ data class Model(
 
 data class Skill(val id: String, val name: String, val description: String)
 
+data class Permission(
+    val id: String,
+    val action: String,
+    val resources: List<String>,
+    val message: String?,
+)
+
 data class Msg(
     val id: String,
     val role: String,
@@ -209,6 +216,33 @@ class Api(baseUrl: String, private val password: String) {
             "POST",
             JSONObject().put("id", skillID).toString(),
         )
+    }
+
+    suspend fun permissions(sessionID: String): List<Permission> {
+        val arr = JSONObject(request("/api/session/$sessionID/permission")).optJSONArray("data") ?: JSONArray()
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val resources = o.optJSONArray("resources")
+                ?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+            Permission(
+                id = o.optString("id"),
+                action = o.optString("action"),
+                resources = resources,
+                message = o.optString("message").ifBlank { null },
+            )
+        }
+    }
+
+    suspend fun replyPermission(sessionID: String, requestID: String, decision: String) {
+        request(
+            "/api/session/$sessionID/permission/$requestID/reply",
+            "POST",
+            JSONObject().put("decision", decision).toString(),
+        )
+    }
+
+    suspend fun interrupt(sessionID: String) {
+        request("/api/session/$sessionID/interrupt", "POST", "{}")
     }
 
     private companion object {

@@ -40,11 +40,13 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +79,7 @@ import com.christopherlook.opencodemobile.data.Api
 import com.christopherlook.opencodemobile.data.Attachment
 import com.christopherlook.opencodemobile.data.Model
 import com.christopherlook.opencodemobile.data.Msg
+import com.christopherlook.opencodemobile.data.Permission
 import com.christopherlook.opencodemobile.data.Session
 import com.christopherlook.opencodemobile.data.Skill
 import com.christopherlook.opencodemobile.data.loadAttachment
@@ -94,6 +97,7 @@ fun ChatScreen(api: Api, session: Session, onBack: () -> Unit) {
     var messages by remember { mutableStateOf<List<Msg>>(emptyList()) }
     var models by remember { mutableStateOf<List<Model>>(emptyList()) }
     var skills by remember { mutableStateOf<List<Skill>>(emptyList()) }
+    var permissions by remember { mutableStateOf<List<Permission>>(emptyList()) }
     var selectedModel by remember { mutableStateOf(session.model) }
     var input by remember { mutableStateOf("") }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
@@ -122,6 +126,10 @@ fun ChatScreen(api: Api, session: Session, onBack: () -> Unit) {
                 }
             } finally {
                 loadedOnce = true
+            }
+            try {
+                permissions = api.permissions(session.id)
+            } catch (_: Exception) {
             }
             // Read the state inside the loop: the effect is keyed on the session only.
             val current = messages.lastOrNull()
@@ -201,6 +209,17 @@ fun ChatScreen(api: Api, session: Session, onBack: () -> Unit) {
         }
     }
 
+    fun replyPermission(permission: Permission, decision: String) {
+        scope.launch {
+            try {
+                api.replyPermission(session.id, permission.id, decision)
+                permissions = permissions.filterNot { it.id == permission.id }
+            } catch (e: Exception) {
+                error = e.message ?: "Réponse impossible"
+            }
+        }
+    }
+
     BackHandler(onBack = onBack)
 
     Scaffold(
@@ -229,6 +248,21 @@ fun ChatScreen(api: Api, session: Session, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    if (awaiting) {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        api.interrupt(session.id)
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Arrêt impossible"
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Stop, contentDescription = "Arrêter")
+                        }
+                    }
                     IconButton(onClick = { showModels = true }) {
                         Icon(Icons.Filled.Tune, contentDescription = "Modèles")
                     }
@@ -274,6 +308,48 @@ fun ChatScreen(api: Api, session: Session, onBack: () -> Unit) {
                 }
                 if (awaiting) {
                     item { TypingBubble() }
+                }
+            }
+
+            if (permissions.isNotEmpty()) {
+                val permission = permissions.first()
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Autorisation demandée", style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            permission.action +
+                                (if (permission.resources.isNotEmpty()) " : " + permission.resources.joinToString(", ") else ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        permission.message?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { replyPermission(permission, "once") }) {
+                                Text("Une fois")
+                            }
+                            TextButton(onClick = { replyPermission(permission, "always") }) {
+                                Text("Toujours")
+                            }
+                            TextButton(onClick = { replyPermission(permission, "reject") }) {
+                                Text("Refuser")
+                            }
+                        }
+                    }
                 }
             }
 
